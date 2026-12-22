@@ -1,4 +1,3 @@
-import { orderBy, uniq } from "lodash-es";
 import { mhvcToHex } from "munsell";
 
 import { HnItem, KidsObj3 } from "~/models/interfaces";
@@ -128,7 +127,7 @@ function getColorThatAvoidsChain(hueChain: number[]): number {
   // find the hues that farthest apart and return the middle
   // this will help avoid collisions
   // sort the chain
-  const copyHueChain = orderBy(uniq(hueChain));
+  const copyHueChain = [...new Set(hueChain)].sort((a, b) => a - b);
 
   if (copyHueChain.length === 0) {
     return Math.floor(Math.random() * 360);

@@ -26,61 +26,19 @@ module.exports = {
   overrides: [
     {
       files: ["**/*.{js,jsx,ts,tsx}"],
-      plugins: ["boundaries", "solid"],
+      plugins: ["solid"],
       extends: [
-        // "plugin:jsx-a11y/recommended",
         "plugin:@dword-design/import-alias/recommended",
         "plugin:solid/recommended",
       ],
       settings: {
-        formComponents: ["Form"],
-        linkComponents: [
-          { name: "Link", linkAttribute: "to" },
-          { name: "NavLink", linkAttribute: "to" },
-        ],
         "import/resolver": {
           typescript: {},
         },
 
-        "boundaries/include": ["app/**/*"],
-        "boundaries/elements": [
-          {
-            mode: "full",
-            type: "shared",
-            pattern: [
-              "app/components/**/*",
-              "app/data/**/*",
-              "app/drizzle/**/*",
-              "app/hooks/**/*",
-              "app/lib/**/*",
-              "app/server/**/*",
-              "app/stores/**/*",
-            ],
-          },
-          {
-            mode: "full",
-            type: "feature",
-            capture: ["featureName"],
-            pattern: ["app/features/*/**/*"],
-          },
-          {
-            mode: "full",
-            type: "app",
-            capture: ["_", "fileName"],
-            pattern: ["app/routes/**/*"],
-          },
-          {
-            mode: "full",
-            type: "neverImport",
-            pattern: ["app/*", "app/tasks/**/*"],
-          },
-        ],
       },
       rules: {
         curly: "warn",
-        // "jsx-a11y/click-events-have-key-events": "off",
-        // "jsx-a11y/no-static-element-interactions": "off",
-
         "import/no-duplicates": "warn",
 
         "sort-imports": [
@@ -121,31 +79,6 @@ module.exports = {
           },
         ],
 
-        "boundaries/no-unknown": ["error"],
-        "boundaries/no-unknown-files": ["error"],
-        "boundaries/element-types": [
-          "error",
-          {
-            default: "disallow",
-            rules: [
-              {
-                from: ["shared"],
-                allow: ["shared"],
-              },
-              {
-                from: ["feature"],
-                allow: [
-                  "shared",
-                  ["feature", { featureName: "${from.featureName}" }],
-                ],
-              },
-              {
-                from: ["app", "neverImport"],
-                allow: ["shared", "feature", "app"],
-              },
-            ],
-          },
-        ],
       },
     },
 

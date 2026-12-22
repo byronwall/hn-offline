@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-export type Message = {
+type Message = {
   id: string;
   key: string;
   message: string;
@@ -34,18 +34,8 @@ export function createMessagesStore() {
     setMessages((prev) => [entry, ...prev].slice(0, 200));
   };
 
-  const clearMessages = () => {
-    setMessages([]);
-  };
-
-  const removeMessage = (id: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== id));
-  };
-
   return {
     messages,
     addMessage,
-    clearMessages,
-    removeMessage,
   };
 }

@@ -77,7 +77,6 @@ export function createReadItemsStore(
     readSettings,
     setReadSettings,
     readItems,
-    setReadItems,
     readItemsHydrated,
     recentlyReadId,
     setRecentlyReadId,

@@ -12,8 +12,6 @@ import { getStorySummariesByType } from "~/server/queries";
 
 import { HnStoryListBody } from "./HnStoryListBody";
 
-import type { StoryPage } from "~/models/interfaces";
-
 export function ServerStoryList(props: { page: TopStoriesType }) {
   const isClientMounted = useAppData().isClientMounted;
   const dataStore = useDataStore();
@@ -34,13 +32,13 @@ export function ServerStoryList(props: { page: TopStoriesType }) {
   createEffect(
     on(
       () => data.latest,
-      (latest) => dataStore.syncStoryList(props.page as StoryPage, latest)
+      (latest) => dataStore.syncStoryList(props.page, latest)
     )
   );
 
   // The shared story records win once saved; SSR data covers first paint.
   const listItems = createMemo(() => {
-    const saved = dataStore.listStories(props.page as StoryPage);
+    const saved = dataStore.listStories(props.page);
     return saved.length > 0 ? saved : (data()?.result?.data ?? []);
   });
 

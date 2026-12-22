@@ -11,8 +11,7 @@
     "noEmit": true,
     "strict": true,
     "types": [
-      "vinxi/types/client",
-      "@testing-library/jest-dom"
+      "vinxi/types/client"
     ],
     "isolatedModules": true,
     "skipLibCheck": true,

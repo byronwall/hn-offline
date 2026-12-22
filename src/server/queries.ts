@@ -31,7 +31,7 @@ export const getStoryById = queryWithServerInfo(async (id: number) => {
   }
 
   const storyData = await getFullDataForIds([id]);
-  const story = (storyData?.[0] as HnItem | null) ?? null;
+  const story = (storyData[0] as HnItem | null) ?? null;
 
   return story;
 }, "story-by-id");
@@ -49,7 +49,7 @@ export const getStoryForPage = queryWithServerInfo(async (id: number) => {
   }
 
   const storyData = await getFullDataForIds([id]);
-  return { story: (storyData?.[0] as HnItem | null) ?? null, uncached: false };
+  return { story: (storyData[0] as HnItem | null) ?? null, uncached: false };
 }, "story-for-page");
 
 // Server render uses this: list pages need only the summaries, and full

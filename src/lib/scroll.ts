@@ -1,5 +1,5 @@
 // Room for the fixed nav bar and the sticky reply connectors.
-export const SCROLL_TOP_OFFSET = 88;
+const SCROLL_TOP_OFFSET = 88;
 
 const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -1,13 +1,12 @@
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
-import { convertPathToStoryPage } from "~/lib/convertPathToStoryPage";
 import { fetchObjById } from "~/lib/getContentViaFetch";
 import {
   fetchAllStoryDataForPage,
   mapStoriesToSummaries,
 } from "~/lib/getSummaryViaFetch";
 import { scrollToY } from "~/lib/scroll";
-import { validateHnItemWithComments } from "~/lib/validation";
+import { validateHnItem } from "~/lib/validation";
 import { HnItem, HnStorySummary } from "~/models/interfaces";
 
 import { createPersistedStore } from "./createPersistedStore";
@@ -194,7 +193,7 @@ export function createDataStore(params: {
 
     // Persist raw items individually for detail pages, in parallel.
     const validItems = data.filter((item) => {
-      const isValid = validateHnItemWithComments(item);
+      const isValid = validateHnItem(item);
       if (!isValid.success) {
         console.error("invalid item", { error: isValid.error, item });
       }
@@ -318,13 +317,11 @@ export function createDataStore(params: {
   const [isLoadingData, setIsLoadingData] = createSignal(false);
 
   const getContentForPage = async (
-    rawPage: string
+    page: StoryPage
   ): Promise<ContentForPage> => {
-    params.addMessage("getContentForPage", "init", { rawPage });
+    params.addMessage("getContentForPage", "init", { page });
 
-    const page = convertPathToStoryPage(rawPage);
-
-    const list = storyListStore[page as StoryPage];
+    const list = storyListStore[page];
 
     if (list?.ids) {
       params.addMessage("getContentForPage", "found list in store", { page });
@@ -438,15 +435,11 @@ export function createDataStore(params: {
   });
 
   return {
-    storyListStore,
     storySummaries,
     listStories,
     isLoadingData,
     syncStoryList,
     syncStory,
-    persistStoryList,
-    persistStoryToStorage,
-    purgeLocalForage,
     getContent,
     getContentForPage,
     refreshActive,

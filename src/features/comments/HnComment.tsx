@@ -16,7 +16,7 @@ import { KidsObj3 } from "~/models/interfaces";
 
 import { HnCommentList } from "./HnCommentList";
 
-export interface HnCommentProps {
+interface HnCommentProps {
   comment: KidsObj3;
   depth: number;
   authorChain: (string | undefined)[];

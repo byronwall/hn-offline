@@ -37,18 +37,6 @@ export default {
       },
     },
 
-    "/month": {
-      headers: {
-        "X-Robots-Tag": "noindex, nofollow",
-      },
-    },
-
-    "/month/**": {
-      headers: {
-        "X-Robots-Tag": "noindex, nofollow",
-      },
-    },
-
     "/offline": {
       headers: {
         "X-Robots-Tag": "noindex, nofollow",

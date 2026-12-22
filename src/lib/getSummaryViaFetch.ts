@@ -1,11 +1,11 @@
-import { query } from "@solidjs/router";
-
 import { HnItem, HnStorySummary } from "~/models/interfaces";
 import { getStoryListByType } from "~/server/queries";
 
+import { forgetQuery } from "./forceQuery";
+
 import type { StoryPage } from "~/models/interfaces";
 
-export type FetchPageDependencies = {
+type FetchPageDependencies = {
   addMessage?: (key: string, message: string, ...args: unknown[]) => void;
   persistStoryList?: (page: StoryPage, data: HnItem[]) => Promise<void> | void;
 };
@@ -20,35 +20,14 @@ export async function fetchAllStoryDataForPage(
 ): Promise<HnItem[]> {
   options?.addMessage?.("fetchPage", "init", { page });
 
-  const hasQueryCacheEntry = (key: string) => {
-    try {
-      query.get(key);
-      return true;
-    } catch (_error) {
-      return false;
-    }
-  };
-
   try {
-    const queryKey = getStoryListByType.keyFor(page);
-
     if (options?.force) {
-      // If this is the first client call after hydration, the key may still
-      // live in Solid's SSR payload and be returned once without network.
-      // Consume it now, then delete cache, then call again below for a true
-      // server fetch in this same refresh cycle.
-      if (!hasQueryCacheEntry(queryKey)) {
-        await getStoryListByType(page);
-      }
-
-      // Force a cache miss so the call below executes the server query.
-      query.delete(queryKey);
+      await forgetQuery(getStoryListByType, page);
     }
     const response = await getStoryListByType(page);
-    const rawData = response?.result?.data ?? [];
 
     // remove any nulls or undefineds
-    const data = rawData.filter(Boolean);
+    const data = response.result.data.filter(Boolean);
 
     // save to localforage after fetching
     if (options?.persistStoryList) {
@@ -59,7 +38,7 @@ export async function fetchAllStoryDataForPage(
 
     return data;
   } catch (e) {
-    console.error("Failed to fetch", { page, env: process.env });
+    console.error("Failed to fetch", { page });
     console.error(e);
     return [];
   }
