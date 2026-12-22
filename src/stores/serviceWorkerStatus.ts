@@ -2,7 +2,7 @@ import { createEffect, createSignal } from "solid-js";
 
 import type { AddMessage } from "./messages";
 
-export type ServiceWorkerStatus =
+type ServiceWorkerStatus =
   | "unsupported"
   | "registering"
   | "installing"

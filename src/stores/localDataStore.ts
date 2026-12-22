@@ -34,8 +34,6 @@ export function createLocalDataStore(params: {
   });
 
   return {
-    localForage: localForage.localForage,
-    localForageReady: localForage.isReady,
     initializeLocalForage: localForage.initializeLocalForage,
     readItems,
     refresh,

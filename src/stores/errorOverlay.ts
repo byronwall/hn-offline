@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-export type AppErrorDetails = {
+type AppErrorDetails = {
   id: number;
   name: string;
   message: string;
@@ -122,6 +122,5 @@ export function createErrorOverlayStore() {
     showErrorOverlay,
     hideErrorOverlay,
     attachGlobalErrorHandlers,
-    normalizeErrorDetails,
   };
 }

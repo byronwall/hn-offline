@@ -10,7 +10,7 @@ pnpm. One server, one client, no accounts.
 | -------------- | ------------------------------------------------------------------------------------------------------- |
 | Install        | `pnpm install` (pnpm 11; native builds are approved in `pnpm-workspace.yaml`)                           |
 | Types          | `pnpm typecheck`                                                                                        |
-| Lint           | `pnpm lint` (the remaining warnings are old ones in `src/server`, `lib/validation.ts`, `app.config.ts`) |
+| Lint           | `pnpm lint` (one old warning remains, in `app.config.ts`) |
 | Tests          | `pnpm test` (Vitest: stores, comment formatting, server DB)                                             |
 | Build          | `pnpm build` (first writes `public/sw.js` from `src/sw.js` with a new version; that file is gitignored) |
 | Run prod build | `PORT=3219 node .output/server/index.mjs`                                                               |

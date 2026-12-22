@@ -25,7 +25,7 @@ export function createLocalForageStore(addMessage: AddMessage) {
   const [localForage, setLocalForage] = createSignal<LocalForage | undefined>(
     undefined
   );
-  const [isReady, setIsReady] = createSignal(false);
+  let isReady = false;
   let isInitializing = false;
   let initRetryAttempt = 0;
   let resolveReady: (lf: LocalForage) => void = () => {};
@@ -60,7 +60,7 @@ export function createLocalForageStore(addMessage: AddMessage) {
     });
 
     const tryInitialize = () => {
-      if (isReady() || isInitializing) {
+      if (isReady || isInitializing) {
         return;
       }
 
@@ -72,7 +72,7 @@ export function createLocalForageStore(addMessage: AddMessage) {
         .then(async () => {
           await localforage.ready();
           setLocalForage(localforage);
-          setIsReady(true);
+          isReady = true;
           resolveReady(localforage);
           initRetryAttempt = 0;
           addMessage("localforage", "initializeLocalForage ready");
@@ -108,7 +108,6 @@ export function createLocalForageStore(addMessage: AddMessage) {
 
   return {
     localForage,
-    isReady,
     whenReady,
     initializeLocalForage,
   };

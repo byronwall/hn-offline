@@ -5,7 +5,7 @@ import { _getUnixTimestamp } from "~/lib/utils";
 
 import type { Item, TopStoriesType } from "~/models/interfaces";
 
-export const STORIES_PER_LIST = 50;
+const STORIES_PER_LIST = 50;
 const DAY_S = 24 * 60 * 60;
 
 // The official HN API is a Firebase database. One SDK connection multiplexes

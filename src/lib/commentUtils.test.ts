@@ -140,4 +140,11 @@ line 2
     // Normalize newlines for comparison just in case
     expect(output.replace(/\n/g, "")).toBe(expected.replace(/\n/g, ""));
   });
+
+  it("removes tab indentation from code blocks", () => {
+    const output = formatCommentText(
+      "<pre><code>\tLine 1\n\tLine 2</code></pre>"
+    );
+    expect(output).toBe("<pre><code>Line 1\nLine 2</code></pre>");
+  });
 });

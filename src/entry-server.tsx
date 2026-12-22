@@ -7,7 +7,7 @@ const GA_ID = "G-78J7910760";
 const gtagInit = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","${GA_ID}");`;
 
 // Log instead of crashing the server on a stray async error.
-if (typeof process !== "undefined" && process?.on) {
+if (typeof process !== "undefined" && process.on) {
   process.on("uncaughtException", (error) => {
     console.error("Uncaught exception", error);
   });
@@ -35,6 +35,8 @@ export default createHandler(() => (
           {assets}
           <Show when={import.meta.env.PROD}>
             <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} />
+            {/* A constant from this file, no user input. */}
+            {/* eslint-disable-next-line solid/no-innerhtml */}
             <script innerHTML={gtagInit} />
           </Show>
         </head>
