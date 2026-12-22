@@ -141,6 +141,7 @@ export function HnComment(props: HnCommentProps) {
             "margin-top": `${showBar() ? -stickyInfo().stickyHeight : 0}px`,
           }}
           ref={headerRef}
+          data-place={props.comment.id}
           data-thread-start={props.depth === 0 ? "" : undefined}
           data-new-comment={isNew() ? "" : undefined}
           class={cn(

@@ -31,6 +31,7 @@ export function HnListItem(props: HnListItemProps) {
 
   return (
     <div
+      data-place={props.data.id}
       class={cn({ "row-leave": props.recentFadeOut })}
       onAnimationEnd={handleAnimationEnd}
     >
