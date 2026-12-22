@@ -94,6 +94,9 @@ Client stores (src/stores, created in contexts/AppDataContext.tsx)
   glide, never a long ride), `scrollToNextComment` (on collapse, glide to the
   next open sibling, else up the tree; smooth even with reduced motion),
   `keepInView` (after expand), and `flash`.
+- `src/lib/keepPlace.ts` returns the reader to the same row after a reload.
+  iOS reloads the installed app when it comes back from an external story.
+  Rows and comments carry `data-place` for it.
 - `src/createClickGuard.tsx` is one body click handler. HN item links open
   in the app; external links open in a new tab.
 - `docs/` holds Byron's blog drafts about the build (Coolify, PWA, the React
