@@ -41,8 +41,15 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([PAGES, ASSETS, RETURN]);
-      for (const name of await caches.keys()) {
+      const names = await caches.keys();
+      // A second open tab can still run the last release. The server no
+      // longer has its files, so keep that one set.
+      const last = names
+        .filter((name) => name.startsWith("assets-") && name !== ASSETS)
+        .sort()
+        .at(-1);
+      const keep = new Set([PAGES, ASSETS, RETURN, last]);
+      for (const name of names) {
         if (!keep.has(name)) {
           await caches.delete(name);
         }
@@ -145,7 +152,7 @@ async function handleNavigation(req, pathname) {
 
 async function cacheFirst(req) {
   const assets = await caches.open(ASSETS);
-  const hit = await assets.match(req);
+  const hit = (await assets.match(req)) ?? (await caches.match(req));
   if (hit) {
     return hit;
   }
