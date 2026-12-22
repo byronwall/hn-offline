@@ -21,6 +21,12 @@ export function AppShell(props: ParentProps) {
       <div class="w-full flex-1 border-x border-slate-200 p-1">
         {props.children}
       </div>
+      <footer
+        class="w-full border-x border-slate-200 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-center text-[11px] text-slate-500 tabular-nums"
+        title={__RELEASE_VERSION__}
+      >
+        {__RELEASE_DATE__}
+      </footer>
       <Show when={import.meta.env.DEV}>
         <GlobalErrorOverlay />
         <StatusBar />
