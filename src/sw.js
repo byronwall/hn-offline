@@ -80,10 +80,13 @@ self.addEventListener("message", (event) => {
 
 async function handleNavigation(req, pathname) {
   const pages = await caches.open(PAGES);
+  let res;
   try {
-    const res = await withTimeout(fetch(req), NETWORK_TIMEOUT_MS);
-    if (res.ok && SHELL_PAGES.includes(pathname)) {
-      pages.put(pathname, res.clone()).catch(() => {});
+    res = await withTimeout(fetch(req), NETWORK_TIMEOUT_MS);
+    if (res.ok) {
+      if (SHELL_PAGES.includes(pathname)) {
+        pages.put(pathname, res.clone()).catch(() => {});
+      }
       return res;
     }
   } catch {
@@ -92,6 +95,11 @@ async function handleNavigation(req, pathname) {
   const hit = await pages.match(pathname);
   if (hit) {
     return hit;
+  }
+  // The server answered: show its page. A server error (a deploy behind the
+  // proxy) goes to the offline shell instead, which can read the saved copy.
+  if (res && res.status < 500) {
+    return res;
   }
   // Another route's HTML would not hydrate at this URL. Redirect to /offline,
   // which routes back here in the client and reads the story from IndexedDB.

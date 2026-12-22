@@ -105,11 +105,9 @@ function restorePlace(place: Place, onDone: () => void) {
     }
 
     const settled = movedAt !== undefined && elapsed - movedAt > SETTLE_MS;
+    // With every saved row gone, stay put: a jump seconds after the page
+    // loads would pull it from under the reader.
     if (settled || elapsed > GIVE_UP_MS) {
-      // Every saved row is gone, so the old offset is the best guess.
-      if (movedAt === undefined && onPage) {
-        window.scrollTo({ top: place.y, behavior: "instant" });
-      }
       stop();
       return;
     }
