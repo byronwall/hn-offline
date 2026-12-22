@@ -1,13 +1,16 @@
-import { SCROLL_TOP_OFFSET } from "./scroll";
-
 // iOS can drop an installed app's page while an external story is open, then
-// load it again on return. Remember the row at the top of the screen, not only
-// the pixel offset: the list can change before the page comes back.
-type Place = { path: string; id?: string; offset: number; y: number };
+// load it again on return. Remember rows on screen, not only the pixel offset:
+// the list can change before the page comes back.
+type Row = { id: string; offset: number };
+type Place = { path: string; rows: Row[]; y: number };
 
 const KEY = "hn-place";
 const SAVE_DELAY_MS = 150;
+// Spare rows to hold on to when the first one has left the list.
+const SPARE_ROWS = 4;
+const NAV_HEIGHT = 48;
 // Saved data and comments render over many frames, and each can move the row.
+// Stop once it has not moved for this long.
 const SETTLE_MS = 1500;
 const GIVE_UP_MS = 6000;
 const USER_INPUT = ["pointerdown", "touchstart", "wheel", "keydown"];
@@ -21,18 +24,36 @@ function readPlace(): Place | undefined {
   }
 }
 
-function savePlace() {
-  let row: HTMLElement | undefined;
-  for (const el of document.querySelectorAll<HTMLElement>("[data-place]")) {
-    if (row && el.getBoundingClientRect().top > SCROLL_TOP_OFFSET) {
-      break;
-    }
-    row = el;
+// The tapped row (the one the reader expects to see again) goes first, then
+// the rows that start on screen, then the one running in from above.
+function savePlace(tapped?: HTMLElement) {
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-place]")
+  );
+  // The first row that starts below the fixed nav bar.
+  let start = 0;
+  while (
+    start < all.length &&
+    all[start].getBoundingClientRect().top < NAV_HEIGHT
+  ) {
+    start++;
+  }
+  const rows = all.slice(start, start + SPARE_ROWS);
+  const above = all[start - 1];
+  if (above) {
+    // Inside one long comment nothing else starts on screen.
+    const next = rows[0]?.getBoundingClientRect().top ?? Infinity;
+    rows.splice(next < window.innerHeight ? rows.length : 0, 0, above);
+  }
+  if (tapped?.isConnected) {
+    rows.unshift(tapped);
   }
   const place: Place = {
     path: window.location.pathname,
-    id: row?.dataset.place,
-    offset: row?.getBoundingClientRect().top ?? 0,
+    rows: rows.map((el) => ({
+      id: el.dataset.place!,
+      offset: el.getBoundingClientRect().top,
+    })),
     y: window.scrollY,
   };
   try {
@@ -42,13 +63,23 @@ function savePlace() {
   }
 }
 
-// Hold the saved row in place until the page settles or the reader takes over.
+function findRow(rows: Row[]) {
+  for (const { id, offset } of rows) {
+    const el = document.querySelector(`[data-place="${CSS.escape(id)}"]`);
+    if (el) {
+      return { el, offset };
+    }
+  }
+  return undefined;
+}
+
+// Hold a saved row in place until the page settles or the reader takes over.
 function restorePlace(place: Place, onDone: () => void) {
   window.history.scrollRestoration = "manual";
   let frame = 0;
   let last: number | undefined;
   let elapsed = 0;
-  let foundAt: number | undefined;
+  let movedAt: number | undefined;
 
   const stop = () => {
     cancelAnimationFrame(frame);
@@ -63,21 +94,20 @@ function restorePlace(place: Place, onDone: () => void) {
     last = now;
 
     // An offline reload passes through /offline before it reaches the page.
-    const row =
-      window.location.pathname === place.path && place.id
-        ? document.querySelector(`[data-place="${CSS.escape(place.id)}"]`)
-        : null;
+    const onPage = window.location.pathname === place.path;
+    const row = onPage ? findRow(place.rows) : undefined;
     if (row) {
-      foundAt ??= elapsed;
-      const delta = row.getBoundingClientRect().top - place.offset;
-      if (Math.abs(delta) > 1) {
+      const delta = row.el.getBoundingClientRect().top - row.offset;
+      if (movedAt === undefined || Math.abs(delta) > 1) {
+        movedAt = elapsed;
         window.scrollBy({ top: delta, behavior: "instant" });
       }
     }
 
-    if (elapsed > (foundAt === undefined ? GIVE_UP_MS : foundAt + SETTLE_MS)) {
-      // The row is gone, so the old offset is the best guess.
-      if (foundAt === undefined && window.location.pathname === place.path) {
+    const settled = movedAt !== undefined && elapsed - movedAt > SETTLE_MS;
+    if (settled || elapsed > GIVE_UP_MS) {
+      // Every saved row is gone, so the old offset is the best guess.
+      if (movedAt === undefined && onPage) {
         window.scrollTo({ top: place.y, behavior: "instant" });
       }
       stop();
@@ -101,16 +131,26 @@ export function keepPlace() {
       : window.location.pathname;
 
   let restoring = false;
+  let tapped: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const save = () => {
     clearTimeout(timer);
     if (!restoring) {
-      savePlace();
+      savePlace(tapped);
     }
   };
   const saveSoon = () => {
+    tapped = undefined;
     clearTimeout(timer);
     timer = setTimeout(save, SAVE_DELAY_MS);
+  };
+  // Save at once: the next thing may be the Safari view.
+  const saveTap = (e: Event) => {
+    const link = (e.target as Element).closest("a");
+    tapped = link?.closest<HTMLElement>("[data-place]") ?? undefined;
+    if (tapped) {
+      save();
+    }
   };
 
   const place = readPlace();
@@ -124,10 +164,12 @@ export function keepPlace() {
 
   window.addEventListener("scroll", saveSoon, { passive: true });
   window.addEventListener("pagehide", save);
+  document.addEventListener("click", saveTap, true);
   return () => {
     stopRestoring?.();
     clearTimeout(timer);
     window.removeEventListener("scroll", saveSoon);
     window.removeEventListener("pagehide", save);
+    document.removeEventListener("click", saveTap, true);
   };
 }
