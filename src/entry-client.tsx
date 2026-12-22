@@ -3,9 +3,10 @@ import { mount, StartClient } from "@solidjs/start/client";
 import { render } from "solid-js/web";
 
 import { recordLoads } from "./lib/loadLog";
-import { returning, showApp } from "./lib/returnPage";
+import { restoreScrollLater, returning, showApp } from "./lib/returnPage";
 
 recordLoads();
+restoreScrollLater();
 
 const app = document.getElementById("app")!;
 

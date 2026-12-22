@@ -39,13 +39,16 @@ export function showApp() {
     scrollByAtOnce(row.getBoundingClientRect().top - top);
   }
   performance.mark("hn-app-shown");
-  // WebKit restores its own offset when the load ends; let that pass first.
-  const auto = () => setTimeout(() => (history.scrollRestoration = "auto"));
-  if (document.readyState === "complete") {
-    auto();
-  } else {
-    window.addEventListener("load", auto, { once: true });
-  }
+}
+
+// Give scrolling on back and reload to the browser again. It restores its own
+// offset when the load ends; let that pass first.
+export function restoreScrollLater() {
+  window.addEventListener(
+    "load",
+    () => setTimeout(() => (history.scrollRestoration = "auto")),
+    { once: true }
+  );
 }
 
 function scrollByAtOnce(top: number) {
@@ -163,10 +166,20 @@ function saveReturn(state: PageState) {
   }
 }
 
-// Call before loading a page that must show what is new.
-export function startFresh() {
+function startFresh() {
   unloading = true;
   forget();
+}
+
+// Load a page that must show what is new, from the top.
+export function loadFresh(path: string) {
+  startFresh();
+  history.scrollRestoration = "manual";
+  if (path === window.location.pathname) {
+    window.location.reload();
+  } else {
+    window.location.assign(path);
+  }
 }
 
 // The installed app has no reload button, so any reload there is a return.
@@ -208,10 +221,10 @@ export function keepPlace(state: () => PageState) {
       leave();
     }
   };
-  // In a browser tab, a page that goes away while in view was reloaded or left
-  // on purpose. A page that iOS drops gets no event.
+  // In a browser tab, a page that unloads was reloaded or left on purpose. A
+  // page that iOS drops gets no event.
   const onUnload = () => {
-    if (document.visibilityState === "visible" && !isInstalled()) {
+    if (!isInstalled()) {
       startFresh();
     }
   };
