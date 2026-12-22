@@ -4,14 +4,18 @@ import { twMerge } from "tailwind-merge";
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
-export function timeSince(date: number | undefined, addAgo: boolean = false) {
+export function timeSince(
+  date: number | undefined,
+  addAgo: boolean = false,
+  now: number = Date.now()
+) {
   if (date === undefined) {
     return "";
   }
 
   const suffix = addAgo ? " ago" : "";
 
-  const seconds = Math.floor(new Date().getTime() / 1000 - date);
+  const seconds = Math.floor(now / 1000 - date);
   let interval = Math.floor(seconds / 31536000);
   if (interval > 1) {
     return interval + "yr" + suffix;

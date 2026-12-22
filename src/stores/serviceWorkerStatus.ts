@@ -1,5 +1,9 @@
 import { createEffect, createSignal } from "solid-js";
 
+import { noteReload } from "~/lib/loadLog";
+
+import { wait } from "./withRetries";
+
 import type { AddMessage } from "./messages";
 
 type ServiceWorkerStatus =
@@ -12,6 +16,14 @@ type ServiceWorkerStatus =
 
 const PRELOAD_RELOAD_KEY = "hn-preload-reload-at";
 
+const askVersion = (worker: ServiceWorker) =>
+  new Promise<string>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = (e: MessageEvent<{ version: string }>) =>
+      resolve(e.data.version);
+    worker.postMessage({ type: "GET_VERSION" }, [port2]);
+  });
+
 export function createServiceWorkerStatusStore(addMessage: AddMessage) {
   const [serviceWorkerStatus, setServiceWorkerStatus] =
     createSignal<ServiceWorkerStatus>("registering");
@@ -19,6 +31,37 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
     string | undefined
   >(undefined);
   const [isOfflineMode, setIsOfflineMode] = createSignal<boolean>(false);
+
+  // A newer release, installed and waiting. This page keeps the old worker:
+  // its cache has the only copy of the files this page still needs.
+  let waiting: ServiceWorker | undefined;
+
+  const onInstalled = async (worker: ServiceWorker) => {
+    if ((await askVersion(worker)) === __RELEASE_VERSION__) {
+      // This page came from the network and is that release already.
+      worker.postMessage({ type: "SKIP_WAITING" });
+      return;
+    }
+    waiting = worker;
+    setServiceWorkerStatus("update-pending");
+  };
+
+  // Switch to the waiting release. The caller must load a page next; call
+  // this only when that costs the reader nothing.
+  const takeUpdate = async () => {
+    if (!waiting) {
+      return false;
+    }
+    const switched = new Promise((resolve) => {
+      navigator.serviceWorker.addEventListener("controllerchange", resolve, {
+        once: true,
+      });
+    });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+    waiting = undefined;
+    await Promise.race([switched, wait(3000)]);
+    return true;
+  };
 
   const initializeServiceWorker = () => {
     const cleanups: Array<() => void> = [];
@@ -42,6 +85,7 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
       if (Date.now() - last > 10_000) {
         event.preventDefault();
         sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+        noteReload("a file of this release was gone");
         window.location.reload();
       }
     });
@@ -54,23 +98,7 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
     const requestVersion = () =>
       sw.controller?.postMessage({ type: "GET_VERSION" });
 
-    // A new worker means a new deploy: this page's code and server function
-    // ids are stale. Reload, but only while the page is hidden, so a reader
-    // is never yanked mid-thread. The first install (no old controller) also
-    // fires controllerchange and needs no reload.
-    let hadController = !!sw.controller;
-    let reloadPending = false;
-    listen(sw, "controllerchange", () => {
-      if (hadController) {
-        reloadPending = true;
-        setServiceWorkerStatus("update-pending");
-        if (document.visibilityState === "hidden") {
-          window.location.reload();
-        }
-      }
-      hadController = true;
-      requestVersion();
-    });
+    listen(sw, "controllerchange", requestVersion);
 
     listen(sw, "message", (event) => {
       const data = (event as MessageEvent).data as
@@ -85,6 +113,16 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
       .register("/sw.js", { scope: "/" })
       .then((reg) => {
         setServiceWorkerStatus(reg.active ? "active" : "installing");
+        // The first install has no page to protect, and activates by itself.
+        const check = () => {
+          if (reg.waiting && reg.active) {
+            void onInstalled(reg.waiting);
+          }
+        };
+        check();
+        listen(reg, "updatefound", () => {
+          reg.installing?.addEventListener("statechange", check);
+        });
         void sw.ready.then(() => {
           setServiceWorkerStatus((s) => (s === "installing" ? "active" : s));
           requestVersion();
@@ -94,9 +132,7 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
         // browsers check for a new worker only on navigation. Check each time
         // the app comes back to the front.
         listen(document, "visibilitychange", () => {
-          if (document.visibilityState === "hidden" && reloadPending) {
-            window.location.reload();
-          } else if (document.visibilityState === "visible") {
+          if (document.visibilityState === "visible") {
             void reg.update().catch(() => {});
           }
         });
@@ -124,6 +160,7 @@ export function createServiceWorkerStatusStore(addMessage: AddMessage) {
     serviceWorkerStatus,
     serviceWorkerVersion,
     isOfflineMode,
+    takeUpdate,
     initializeServiceWorker,
   };
 }

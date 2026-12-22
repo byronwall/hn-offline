@@ -52,6 +52,12 @@
   }
 }
 
+/* While a saved picture of the page is up (lib/returnPage.ts), the app starts
+   out of sight. */
+.returning #app {
+  display: none;
+}
+
 @layer components {
   /* give some decent looking anchor tags */
   .user-text {

@@ -2,18 +2,23 @@
  *
  * Story data lives in IndexedDB (see src/stores); this worker only makes the
  * app itself load offline:
- * - Pages: network first (3 s timeout). Top, Day, Week, and /offline keep
+ * - A return to a page iOS dropped: the /offline shell at once, no network.
+ *   src/lib/returnPage.ts marks the URL on the way out, and paints the page.
+ * - Other pages: network first (3 s timeout). Top, Day, Week, and /offline keep
  *   their last good copy. Other pages offline redirect to /offline, which
  *   routes back to them in the client.
  * - Built assets: cache first. Their file names are content-hashed.
  * - Icons and the web manifest: cache first, refreshed with each version.
- * `pnpm build` stamps VERSION; a new version drops the old caches.
+ * `pnpm build` stamps VERSION; a new version drops the old caches. It waits
+ * until a page says SKIP_WAITING, because open pages need the old files
+ * (see src/stores/serviceWorkerStatus.ts).
  */
 /* eslint-disable no-restricted-globals */
 
 const VERSION = "dev";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
+const RETURN = "return";
 const SHELL_PAGES = ["/", "/day", "/week", "/offline"];
 // Unhashed files from public/ that the shell loads.
 const STATIC_FILES = [
@@ -26,21 +31,25 @@ const NETWORK_TIMEOUT_MS = 3000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    (async () => {
-      // All or nothing. If any file fails, the install fails, the old
-      // worker and its caches stay, and the browser tries again on its next
-      // update check. A partial cache would break offline loads.
-      await Promise.all([cacheAssets(), ...SHELL_PAGES.map(cachePage)]);
-      await self.skipWaiting();
-    })()
+    // All or nothing. If any file fails, the install fails, the old
+    // worker and its caches stay, and the browser tries again on its next
+    // update check. A partial cache would break offline loads.
+    Promise.all([cacheAssets(), ...SHELL_PAGES.map(cachePage)])
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([PAGES, ASSETS]);
-      for (const name of await caches.keys()) {
+      const names = await caches.keys();
+      // A second open tab can still run the last release. The server no
+      // longer has its files, so keep that one set.
+      const last = names
+        .filter((name) => name.startsWith("assets-") && name !== ASSETS)
+        .sort()
+        .at(-1);
+      const keep = new Set([PAGES, ASSETS, RETURN, last]);
+      for (const name of names) {
         if (!keep.has(name)) {
           await caches.delete(name);
         }
@@ -74,12 +83,38 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "GET_VERSION") {
-    event.source?.postMessage({ type: "SW_VERSION", version: VERSION });
+    (event.ports[0] ?? event.source)?.postMessage({
+      type: "SW_VERSION",
+      version: VERSION,
+    });
+  } else if (event.data?.type === "SKIP_WAITING") {
+    event.waitUntil(self.skipWaiting());
   }
 });
 
+// The shell for a page the reader is coming back to, or undefined. The mark
+// works once: if the page cannot use the shell, its reload gets the network.
+async function returnShell(req, pages) {
+  const marks = await caches.open(RETURN);
+  if (!(await marks.delete(req.url))) {
+    return undefined;
+  }
+  const shell = await pages.match("/offline");
+  const html = await shell?.text();
+  return (
+    html &&
+    new Response(html.replace("<html", "<html data-return"), {
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    })
+  );
+}
+
 async function handleNavigation(req, pathname) {
   const pages = await caches.open(PAGES);
+  const shell = await returnShell(req, pages).catch(() => undefined);
+  if (shell) {
+    return shell;
+  }
   let res;
   try {
     res = await withTimeout(fetch(req), NETWORK_TIMEOUT_MS);
@@ -117,7 +152,7 @@ async function handleNavigation(req, pathname) {
 
 async function cacheFirst(req) {
   const assets = await caches.open(ASSETS);
-  const hit = await assets.match(req);
+  const hit = (await assets.match(req)) ?? (await caches.match(req));
   if (hit) {
     return hit;
   }

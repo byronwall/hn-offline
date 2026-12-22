@@ -1,12 +1,6 @@
 import { Meta, Title } from "@solidjs/meta";
 import { createAsync, useParams } from "@solidjs/router";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  untrack,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, on, untrack } from "solid-js";
 
 import { useAppData, useDataStore } from "~/contexts/AppDataContext";
 import { HnStoryPage } from "~/features/comments/HnStoryPage";
@@ -27,7 +21,7 @@ export default function Story() {
   const params = useParams();
   const id = createMemo(() => +params.id);
 
-  const isClientMounted = useAppData().isClientMounted;
+  const { isClientMounted, pageReady } = useAppData();
 
   const data = createAsync<StoryData>(async () => {
     // untrack the isClientMounted signal to avoid re-processing on mount
@@ -64,12 +58,15 @@ export default function Story() {
     return story ? { result: story, startedFromServer: false } : data.latest;
   };
 
-  createEffect(
-    on(latest, (value) => dataStore.syncStory(id(), value))
-  );
+  createEffect(on(latest, (value) => dataStore.syncStory(id(), value)));
 
-  const showLoadButton = () =>
-    !loadedStory() && data.latest?.uncached === true;
+  createEffect(() => {
+    if (latest()) {
+      pageReady();
+    }
+  });
+
+  const showLoadButton = () => !loadedStory() && data.latest?.uncached === true;
 
   // Old stories this browser saved before open without a click.
   createEffect(
@@ -116,9 +113,7 @@ export default function Story() {
         story={story()}
         startedFromServer={latest()?.startedFromServer ?? false}
         notFound={
-          !showLoadButton() &&
-          latest() !== undefined &&
-          !latest()?.result
+          !showLoadButton() && latest() !== undefined && !latest()?.result
         }
         onLoadStory={showLoadButton() ? loadStory : undefined}
         loadingStory={loading()}

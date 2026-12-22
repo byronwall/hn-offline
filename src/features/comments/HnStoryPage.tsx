@@ -19,6 +19,7 @@ import {
 } from "~/contexts/AppDataContext";
 import { countComments } from "~/lib/countComments";
 import { isValidComment } from "~/lib/isValidComment";
+import { returning } from "~/lib/returnPage";
 
 import { HnCommentList } from "./HnCommentList";
 import { HnCommentSkeletonList } from "./HnCommentSkeletonList";
@@ -59,6 +60,7 @@ export const HnStoryPage = (props: HnStoryPageProps) => {
 
   // Once the story and the read list load: remember the previous visit (to
   // mark newer comments), then mark the story read with its comment count.
+  const resumed = returning();
   let visitCapturedFor: number | undefined;
   createEffect(() => {
     const loaded = story();
@@ -67,8 +69,14 @@ export const HnStoryPage = (props: HnStoryPageProps) => {
     }
     untrack(() => {
       if (visitCapturedFor !== loaded.id) {
+        // A return is the same visit: keep the same comments marked new.
+        const sameVisit = visitCapturedFor === undefined && resumed;
+        storyUiStore.setLastVisitMs(
+          sameVisit
+            ? sameVisit.lastVisitMs
+            : readItemsStore.readItems[loaded.id]
+        );
         visitCapturedFor = loaded.id;
-        storyUiStore.setLastVisitMs(readItemsStore.readItems[loaded.id]);
       }
       readItemsStore.saveIdToReadList(loaded.id, loaded.descendants);
     });

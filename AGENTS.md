@@ -68,8 +68,23 @@ Client stores (src/stores, created in contexts/AppDataContext.tsx)
   production build: stop the server to go offline.
 - Deploys: install is all or nothing, so a failed precache keeps the old
   worker. The client checks for a new worker each time the app becomes
-  visible. When one takes over, the page reloads the next time it is hidden,
-  never mid-read. A failed chunk load (`vite:preloadError`) reloads once.
+  visible. A new worker waits: a page of the same release activates it at
+  once, and an older page keeps its own worker (and its files) until the
+  reader refreshes a list or starts the app again. Never reload a page
+  because of a deploy at any other moment. The worker keeps the files of the
+  last release for other open tabs. Server function ids come from file and
+  function names, so renaming one breaks open pages; they then renew
+  themselves.
+- Returns: iOS drops the page while an outside story is open, then loads it
+  again. `lib/returnPage.ts` saves the page's HTML on the way out, the worker
+  answers that load from its cache, `lib/paintReturn.ts` paints the HTML
+  before the first frame, and `showApp` swaps the app in once, when it is
+  complete. So the same data must always render the same page: no
+  `Math.random` or `Date.now` in rendering (use `now` from AppDataContext),
+  and a new route with `data-place` rows must call `pageReady`. After a
+  return, nothing on the page may change until the first touch.
+- New list data from the background fetch never replaces the list under
+  someone who has scrolled or come back. It shows on refresh or a new start.
 - IndexedDB: story reads and writes wait for `whenReady()`. Never call
   `localForage()?.setItem`: before storage opens, it skips the write and
   reports success. A persisted store whose load fails keeps retrying, and
@@ -94,9 +109,11 @@ Client stores (src/stores, created in contexts/AppDataContext.tsx)
   glide, never a long ride), `scrollToNextComment` (on collapse, glide to the
   next open sibling, else up the tree; smooth even with reduced motion),
   `keepInView` (after expand), and `flash`.
-- `src/lib/keepPlace.ts` returns the reader to the same row after a reload.
-  iOS reloads the installed app when it comes back from an external story.
-  Rows and comments carry `data-place` for it.
+- `src/lib/returnPage.ts` and `paintReturn.ts` make a reload look like the
+  page never left (see Returns above). Rows and comments carry `data-place`.
+- `src/lib/loadLog.ts` records the last 20 loads on the device: why, and how
+  far the page moved. `/loads` shows it; the release date in the footer links
+  there.
 - `src/createClickGuard.tsx` is one body click handler. HN item links open
   in the app; external links open in a new tab.
 - `docs/` holds Byron's blog drafts about the build (Coolify, PWA, the React

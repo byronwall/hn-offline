@@ -49,6 +49,12 @@ export default {
       },
     },
 
+    "/loads": {
+      headers: {
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    },
+
     "/story/**": {
       headers: {
         "X-Robots-Tag": "noindex, nofollow",
