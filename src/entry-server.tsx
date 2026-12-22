@@ -2,6 +2,8 @@
 import { createHandler, StartServer } from "@solidjs/start/server";
 import { Show } from "solid-js";
 
+import { paintReturn } from "./lib/returnPage";
+
 // GA4 Measurement ID for the hn.byroni.us property.
 const GA_ID = "G-78J7910760";
 const gtagInit = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","${GA_ID}");`;
@@ -41,6 +43,9 @@ export default createHandler(() => (
           </Show>
         </head>
         <body class="relative bg-stone-100">
+          {/* A constant from this app, no user input. */}
+          {/* eslint-disable-next-line solid/no-innerhtml */}
+          <script innerHTML={paintReturn} />
           <div id="app">{children}</div>
           {scripts}
         </body>

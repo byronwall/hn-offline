@@ -27,7 +27,7 @@ export default function Story() {
   const params = useParams();
   const id = createMemo(() => +params.id);
 
-  const isClientMounted = useAppData().isClientMounted;
+  const { isClientMounted, pageReady } = useAppData();
 
   const data = createAsync<StoryData>(async () => {
     // untrack the isClientMounted signal to avoid re-processing on mount
@@ -67,6 +67,12 @@ export default function Story() {
   createEffect(
     on(latest, (value) => dataStore.syncStory(id(), value))
   );
+
+  createEffect(() => {
+    if (latest()) {
+      pageReady();
+    }
+  });
 
   const showLoadButton = () =>
     !loadedStory() && data.latest?.uncached === true;

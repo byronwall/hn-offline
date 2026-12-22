@@ -13,7 +13,7 @@ import { getStorySummariesByType } from "~/server/queries";
 import { HnStoryListBody } from "./HnStoryListBody";
 
 export function ServerStoryList(props: { page: TopStoriesType }) {
-  const isClientMounted = useAppData().isClientMounted;
+  const { isClientMounted, pageReady } = useAppData();
   const dataStore = useDataStore();
 
   const [data] = createResource(async () => {
@@ -40,6 +40,12 @@ export function ServerStoryList(props: { page: TopStoriesType }) {
   const listItems = createMemo(() => {
     const saved = dataStore.listStories(props.page);
     return saved.length > 0 ? saved : (data()?.result?.data ?? []);
+  });
+
+  createEffect(() => {
+    if (!data.loading) {
+      pageReady();
+    }
   });
 
   return (

@@ -10,7 +10,7 @@ export function createRefreshStore(
   addMessage: AddMessage,
   localForage: Accessor<LocalForage | undefined>
 ) {
-  const [refreshTimestamps, setRefreshTimestamps] = createPersistedStore(
+  const [refreshTimestamps, setRefreshTimestamps, loaded] = createPersistedStore(
     "REFRESH_TIMESTAMPS",
     {} as RefreshTimestampStore,
     localForage
@@ -23,6 +23,7 @@ export function createRefreshStore(
   };
 
   return {
+    loaded,
     refreshTimestamps,
     setRefreshTimestamp,
   };

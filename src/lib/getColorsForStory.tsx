@@ -4,6 +4,15 @@ import { HnItem, KidsObj3 } from "~/models/interfaces";
 
 const recentHues: number[] = [];
 
+// Seeded by the story, so its colors are the same on every load (mulberry32).
+let seed = 0;
+function random() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 export function getColorsForStory(
   story: HnItem | undefined
 ): Record<string, string> {
@@ -12,6 +21,7 @@ export function getColorsForStory(
   }
 
   recentHues.length = 0;
+  seed = story.id;
 
   // iterate through the comments and assign unique colors to each user
   // when assigning colors, avoid collisions on nearby comments and parents
@@ -115,8 +125,8 @@ function getRandHslForHue(hue: number): string {
 
   // v between 6 and 7
   // c between 6 and 10
-  const v = 6 + Math.random();
-  const c = 6 + Math.random() * 4;
+  const v = 6 + random();
+  const c = 6 + random() * 4;
 
   const hex = mhvcToHex(h, v, c);
 
@@ -130,14 +140,14 @@ function getColorThatAvoidsChain(hueChain: number[]): number {
   const copyHueChain = [...new Set(hueChain)].sort((a, b) => a - b);
 
   if (copyHueChain.length === 0) {
-    return Math.floor(Math.random() * 360);
+    return Math.floor(random() * 360);
   }
 
   if (copyHueChain.length === 1) {
-    const posOrNegative = Math.random() > 0.5 ? 180 : -180;
+    const posOrNegative = random() > 0.5 ? 180 : -180;
 
     // rotate 180 degrees
-    return (copyHueChain[0] + posOrNegative + Math.random() * 30 - 15) % 360;
+    return (copyHueChain[0] + posOrNegative + random() * 30 - 15) % 360;
   }
 
   // find the largest gap
@@ -161,7 +171,7 @@ function getColorThatAvoidsChain(hueChain: number[]): number {
   let newHue =
     copyHueChain[largestGapIndex] +
     (2 * largestGap) / 5 +
-    (Math.random() * largestGap) / 5;
+    (random() * largestGap) / 5;
 
   if (newHue > 360) {
     newHue = newHue % 360;

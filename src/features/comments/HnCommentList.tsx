@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 
 import { isValidComment } from "~/lib/isValidComment";
+import { returning } from "~/lib/returnPage";
 import { KidsObj3 } from "~/models/interfaces";
 
 import { HnComment } from "./HnComment";
@@ -25,13 +26,15 @@ const THREADS_PER_FRAME = 8;
 export function HnCommentList(props: HnCommentListProps) {
   const comments = () => props.childComments.filter(isValidComment);
 
+  // On a return the list renders out of sight and must be complete.
+  const progressive = untrack(() => props.progressive) && !returning();
   const [shownCount, setShownCount] = createSignal(
-    untrack(() => props.progressive) ? THREADS_PER_FRAME : Infinity
+    progressive ? THREADS_PER_FRAME : Infinity
   );
 
   createEffect(
     on(comments, (list) => {
-      if (!props.progressive) {
+      if (!progressive) {
         return;
       }
 

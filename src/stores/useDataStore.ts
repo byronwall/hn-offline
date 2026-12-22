@@ -5,13 +5,15 @@ import {
   fetchAllStoryDataForPage,
   mapStoriesToSummaries,
 } from "~/lib/getSummaryViaFetch";
+import { noteReload } from "~/lib/loadLog";
+import { isReading, returning } from "~/lib/returnPage";
 import { scrollToY } from "~/lib/scroll";
 import { validateHnItem } from "~/lib/validation";
 import { HnItem, HnStorySummary } from "~/models/interfaces";
 
 import { createPersistedStore } from "./createPersistedStore";
 import { dropConnection } from "./localforage";
-import { withRetries } from "./withRetries";
+import { wait, withRetries } from "./withRetries";
 
 import type { AddMessage } from "./messages";
 import type { createStoryUiStore } from "./storyUiStore";
@@ -59,6 +61,8 @@ export function createDataStore(params: {
   readItemsStore: ReadItemsStore;
   refreshStore: ReturnType<typeof createRefreshStore>;
   storyUi: ReturnType<typeof createStoryUiStore>;
+  // Switch to a new release if one is ready; resolves true if so.
+  takeUpdate: () => Promise<boolean>;
 }) {
   // Wait for storage to open, then run with retries.
   const retry = async <T>(
@@ -127,6 +131,15 @@ export function createDataStore(params: {
       params.localForage
     );
 
+  const loaded = () => listsHydrated() && summariesHydrated();
+  const whenLoaded = new Promise<void>((resolve) => {
+    createEffect(() => {
+      if (loaded()) {
+        resolve();
+      }
+    });
+  });
+
   // Merge fresh story data into the shared records; newest lastUpdated wins.
   const upsertSummaries = (stories: (HnItem | HnStorySummary)[]) => {
     const changed: Record<number, HnStorySummary> = {};
@@ -191,7 +204,24 @@ export function createDataStore(params: {
       params.refreshStore.setRefreshTimestamp(page);
     }
 
-    // Persist raw items individually for detail pages, in parallel.
+    await saveStories(page, data);
+  };
+
+  // The background fetch for offline reading. Someone who is already reading
+  // keeps the list they have; the new one shows on refresh or a new launch.
+  const persistInBackground = async (page: StoryPage, data: HnItem[]) => {
+    if (!isReading()) {
+      return persistStoryList(page, data);
+    }
+    const shown = storyListStore[page]?.ids.join();
+    if (shown === data.map((story) => story.id).join()) {
+      params.refreshStore.setRefreshTimestamp(page);
+    }
+    await saveStories(page, data);
+  };
+
+  // Save the full stories one by one for the story page, in parallel.
+  const saveStories = async (page: StoryPage, data: HnItem[]) => {
     const validItems = data.filter((item) => {
       const isValid = validateHnItem(item);
       if (!isValid.success) {
@@ -310,6 +340,11 @@ export function createDataStore(params: {
       return story;
     } catch (error) {
       console.error("getContent failed", { id, error });
+      // After a deploy, this page's calls may no longer match the server.
+      if (navigator.onLine && (await params.takeUpdate())) {
+        noteReload("update: a story did not load");
+        window.location.assign(`/story/${id}`);
+      }
       return undefined;
     }
   };
@@ -321,6 +356,8 @@ export function createDataStore(params: {
   ): Promise<ContentForPage> => {
     params.addMessage("getContentForPage", "init", { page });
 
+    // Before the saved lists load, "no list" means nothing yet.
+    await Promise.race([whenLoaded, wait(5000)]);
     const list = storyListStore[page];
 
     if (list?.ids) {
@@ -357,6 +394,13 @@ export function createDataStore(params: {
 
     try {
       if (type.type === "storyList") {
+        // A refresh starts over at the top anyway, so a new release costs
+        // the reader nothing here.
+        if (await params.takeUpdate()) {
+          noteReload("update: list refresh");
+          window.location.reload();
+          return;
+        }
         params.addMessage("refresh", "refreshRequested", { page: type.page });
         const pageData = await fetchAllStoryDataForPage(type.page, {
           force: true,
@@ -382,6 +426,20 @@ export function createDataStore(params: {
     }
   };
 
+  // iOS can drop the page before the first load saved every story. Finish that
+  // job on return.
+  let resumed = !!returning();
+  const saveMissingStories = async (page: StoryPage) => {
+    const saved = await retry("keys", (lf) => lf.keys()).catch(() => []);
+    const keys = new Set<string>(saved);
+    if (storyListStore[page].ids.some((id) => !keys.has("raw_" + id))) {
+      await fetchAllStoryDataForPage(page, {
+        addMessage: params.addMessage,
+        persistStoryList: persistInBackground,
+      });
+    }
+  };
+
   // Called by the list route whenever its data settles.
   const syncStoryList = (
     page: StoryPage,
@@ -389,6 +447,10 @@ export function createDataStore(params: {
   ) => {
     setRefreshType({ type: "storyList", page });
     if (!latest?.startedFromServer) {
+      if (latest && resumed) {
+        resumed = false;
+        void saveMissingStories(page);
+      }
       return;
     }
 
@@ -397,7 +459,7 @@ export function createDataStore(params: {
     void saveListSummaries(page, latest.result.data);
     void fetchAllStoryDataForPage(page, {
       addMessage: params.addMessage,
-      persistStoryList,
+      persistStoryList: persistInBackground,
     });
   };
 
@@ -435,6 +497,7 @@ export function createDataStore(params: {
   });
 
   return {
+    loaded,
     storySummaries,
     listStories,
     isLoadingData,

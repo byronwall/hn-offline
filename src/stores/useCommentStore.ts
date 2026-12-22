@@ -35,6 +35,7 @@ export function createCommentStore(params: {
   };
 
   return {
+    loaded: hydrated,
     collapsedTimestamps,
     updateCollapsedState,
   };

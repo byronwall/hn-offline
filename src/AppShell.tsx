@@ -4,12 +4,18 @@ import { onCleanup, onMount, type ParentProps, Show } from "solid-js";
 import GlobalErrorOverlay from "./components/GlobalErrorOverlay";
 import { NavBar } from "./components/NavBar";
 import { StatusBar } from "./components/StatusBar";
+import { useAppData } from "./contexts/AppDataContext";
 import { createClickGuard } from "./createClickGuard";
-import { keepPlace } from "./lib/keepPlace";
+import { keepPlace } from "./lib/returnPage";
 
 export function AppShell(props: ParentProps) {
   createClickGuard();
-  onMount(() => onCleanup(keepPlace()));
+  const { now, storyUi } = useAppData();
+  onMount(() =>
+    onCleanup(
+      keepPlace(() => ({ now: now(), lastVisitMs: storyUi.lastVisitMs() }))
+    )
+  );
 
   return (
     <main class="mx-auto flex min-h-screen w-full max-w-[640px] flex-col items-center justify-between bg-white">

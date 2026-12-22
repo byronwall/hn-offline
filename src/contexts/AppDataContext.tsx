@@ -1,14 +1,19 @@
 // @refresh reload
+import { useLocation } from "@solidjs/router";
 import {
   Accessor,
   createContext,
+  createEffect,
   createSignal,
+  on,
   onCleanup,
   onMount,
   type ParentProps,
   useContext,
 } from "solid-js";
 
+import { onNextInput } from "~/lib/onNextInput";
+import { holdPlace, returning, showApp } from "~/lib/returnPage";
 import { timeSince } from "~/lib/utils";
 import { createErrorOverlayStore } from "~/stores/errorOverlay";
 import { createLocalDataStore } from "~/stores/localDataStore";
@@ -29,7 +34,10 @@ type AppDataContextValue = {
   storyUi: ReturnType<typeof createStoryUiStore>;
 
   isClientMounted: Accessor<boolean>;
-  relativeTimeTick: Accessor<number>;
+  // The clock behind "5min ago" (ms).
+  now: Accessor<number>;
+  // A page calls this when it shows everything it has.
+  pageReady: () => void;
 };
 
 const AppDataContext = createContext<AppDataContextValue>();
@@ -42,35 +50,54 @@ export function AppDataProvider(props: ParentProps) {
   const localData = createLocalDataStore({
     addMessage: messages.addMessage,
     storyUi,
+    takeUpdate: serviceWorker.takeUpdate,
   });
 
-  const [isClientMounted, setIsClientMounted] = createSignal(false);
-  const [relativeTimeTick, setRelativeTimeTick] = createSignal(0);
+  // A return renders from saved data, with no server HTML to match.
+  const resumed = returning();
+  const [isClientMounted, setIsClientMounted] = createSignal(!!resumed);
+  const [now, setNow] = createSignal(resumed?.now ?? Date.now());
+  const updateNow = () => setNow(Date.now());
   onMount(() => {
     setIsClientMounted(true);
-    setRelativeTimeTick(Date.now());
+    if (!resumed) {
+      updateNow();
+    }
+  });
+
+  const [pageIsReady, setPageIsReady] = createSignal(false);
+  const location = useLocation();
+  createEffect(
+    on([() => location.pathname, localData.data.isLoadingData], updateNow, {
+      defer: true,
+    })
+  );
+
+  createEffect(() => {
+    if (pageIsReady() && localData.loaded()) {
+      showApp();
+    }
   });
 
   onMount(() => {
     errorOverlay.attachGlobalErrorHandlers();
     localData.initializeLocalForage();
     const cleanupServiceWorker = serviceWorker.initializeServiceWorker();
-    const bumpRelativeTimeTick = () => {
-      setRelativeTimeTick(Date.now());
-    };
+    // The page must look untouched when the reader comes back, so the times
+    // on it wait for the first touch.
+    const updateNowOnInput = () =>
+      onNextInput(() => holdPlace(updateNow));
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        bumpRelativeTimeTick();
+        updateNowOnInput();
       }
     };
-
-    window.addEventListener("focus", bumpRelativeTimeTick);
-    window.addEventListener("pageshow", bumpRelativeTimeTick);
+    if (resumed) {
+      updateNowOnInput();
+    }
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     onCleanup(() => {
-      window.removeEventListener("focus", bumpRelativeTimeTick);
-      window.removeEventListener("pageshow", bumpRelativeTimeTick);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       cleanupServiceWorker();
     });
@@ -88,7 +115,8 @@ export function AppDataProvider(props: ParentProps) {
         comments: localData.comments,
         storyUi,
         isClientMounted,
-        relativeTimeTick,
+        now,
+        pageReady: () => setPageIsReady(true),
       }}
     >
       {props.children}
@@ -136,12 +164,9 @@ export function useStoryUiStore() {
   return useAppData().storyUi;
 }
 
-// Relative times ("5min") re-render when the app regains focus.
 export function useRelativeTime() {
-  const relativeTimeTick = useAppData().relativeTimeTick;
+  const now = useAppData().now;
 
-  return (date: number | undefined, addAgo: boolean = false) => {
-    relativeTimeTick();
-    return timeSince(date, addAgo);
-  };
+  return (date: number | undefined, addAgo: boolean = false) =>
+    timeSince(date, addAgo, now());
 }
