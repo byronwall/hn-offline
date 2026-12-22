@@ -113,6 +113,11 @@ function picture(app: HTMLElement) {
 }
 
 let left = false;
+// Drop the saved picture, if there is one.
+let forget = () => {};
+// The page is going away on purpose. Browsers report it as hidden after
+// that, and it must not count as leaving.
+let unloading = false;
 
 // New data must not move rows under someone who is reading.
 export const isReading = () =>
@@ -158,10 +163,19 @@ function saveReturn(state: PageState) {
   }
 }
 
+// Call before loading a page that must show what is new.
+export function startFresh() {
+  unloading = true;
+  forget();
+}
+
+// The installed app has no reload button, so any reload there is a return.
+const isInstalled = () =>
+  window.matchMedia("(display-mode: standalone)").matches;
+
 // Save on every way out of the app. The first touch after that means the
 // reader is back on a live page, so the picture is out of date.
 export function keepPlace(state: () => PageState) {
-  let forget = () => {};
   const expectReturn = () => {
     left = true;
     const url = window.location.href;
@@ -190,22 +204,28 @@ export function keepPlace(state: () => PageState) {
     }
   };
   const onHide = () => {
-    if (document.visibilityState === "hidden") {
+    if (document.visibilityState === "hidden" && !unloading) {
       leave();
     }
   };
-  // The reader reloads the page on purpose, and wants what is new. A page
-  // that iOS drops gets no event.
+  // In a browser tab, a page that goes away while in view was reloaded or left
+  // on purpose. A page that iOS drops gets no event.
   const onUnload = () => {
-    if (document.visibilityState === "visible") {
-      forget();
+    if (document.visibilityState === "visible" && !isInstalled()) {
+      startFresh();
     }
   };
+  // Back from the browser's page cache: alive again.
+  const onShow = () => {
+    unloading = false;
+  };
   window.addEventListener("pagehide", onUnload);
+  window.addEventListener("pageshow", onShow);
   document.addEventListener("click", onClick, true);
   document.addEventListener("visibilitychange", onHide);
   return () => {
     window.removeEventListener("pagehide", onUnload);
+    window.removeEventListener("pageshow", onShow);
     document.removeEventListener("click", onClick, true);
     document.removeEventListener("visibilitychange", onHide);
   };

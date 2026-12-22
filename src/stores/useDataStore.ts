@@ -6,7 +6,7 @@ import {
   mapStoriesToSummaries,
 } from "~/lib/getSummaryViaFetch";
 import { noteReload } from "~/lib/loadLog";
-import { isReading, returning } from "~/lib/returnPage";
+import { isReading, returning, startFresh } from "~/lib/returnPage";
 import { scrollToY } from "~/lib/scroll";
 import { validateHnItem } from "~/lib/validation";
 import { HnItem, HnStorySummary } from "~/models/interfaces";
@@ -343,6 +343,7 @@ export function createDataStore(params: {
       // After a deploy, this page's calls may no longer match the server.
       if (navigator.onLine && (await params.takeUpdate())) {
         noteReload("update: a story did not load");
+        startFresh();
         window.location.assign(`/story/${id}`);
       }
       return undefined;
@@ -398,6 +399,9 @@ export function createDataStore(params: {
         // the reader nothing here.
         if (await params.takeUpdate()) {
           noteReload("update: list refresh");
+          startFresh();
+          // End the glide: the browser would restore a point halfway.
+          scrollToY(0, false);
           window.location.reload();
           return;
         }
