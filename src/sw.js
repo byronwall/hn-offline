@@ -96,8 +96,9 @@ async function handleNavigation(req, pathname) {
   if (hit) {
     return hit;
   }
-  // The server answered: show its error page, not the offline shell.
-  if (res) {
+  // The server answered: show its page. A server error (a deploy behind the
+  // proxy) goes to the offline shell instead, which can read the saved copy.
+  if (res && res.status < 500) {
     return res;
   }
   // Another route's HTML would not hydrate at this URL. Redirect to /offline,
