@@ -12,66 +12,9 @@
 import { isServer } from "solid-js/web";
 
 import { onNextInput } from "./onNextInput";
+import { COVER_ID, KEY, type PageState } from "./paintReturn";
 
-// What the app needs to render the same thing again.
-type PageState = {
-  // The clock that "5min ago" was worked out from.
-  now: number;
-  lastVisitMs: number | undefined;
-};
-type Saved = PageState & {
-  path: string;
-  html: string;
-  y: number;
-  // The row to line up on, and where its top was.
-  row: string;
-  top: number;
-};
-
-declare global {
-  interface Window {
-    __return?: Saved;
-  }
-}
-
-const KEY = "hn-return";
-const COVER_ID = "return-cover";
 const NAV_HEIGHT = 48;
-
-// Inlined into the page as source text: it cannot use anything outside itself.
-function paint(key: string, coverId: string) {
-  const root = document.documentElement;
-  let saved: Saved | null = null;
-  try {
-    saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    // Used once, so a picture that breaks the page cannot break it twice.
-    sessionStorage.removeItem(key);
-  } catch {
-    // blocked storage: a normal start
-  }
-  if (!saved || saved.path !== location.pathname + location.search) {
-    // The worker sent its shell for a return, but this is a new launch.
-    if (root.hasAttribute("data-return")) {
-      location.reload();
-    }
-    return;
-  }
-  const cover = document.createElement("div");
-  cover.id = coverId;
-  cover.innerHTML = saved.html;
-  document.currentScript!.before(cover);
-  root.classList.add("returning");
-  history.scrollRestoration = "manual";
-  scrollTo(0, saved.y);
-  const row = cover.querySelector(`[data-place="${saved.row}"]`);
-  const off = row ? row.getBoundingClientRect().top - saved.top : 0;
-  if (Math.abs(off) >= 1) {
-    scrollBy(0, off);
-  }
-  window.__return = saved;
-}
-
-export const paintReturn = `(${paint.toString()})(${JSON.stringify(KEY)},${JSON.stringify(COVER_ID)})`;
 
 // The saved state while the picture is up, before the app takes over.
 export const returning = () => (isServer ? undefined : window.__return);
@@ -175,22 +118,19 @@ let left = false;
 export const isReading = () =>
   left || returning() !== undefined || window.scrollY > 0;
 
-const tellWorker = (returnExpected: boolean) => {
-  // Reading `caches` throws or is undefined where there is no worker.
-  if (!("caches" in window)) {
-    return;
+// Mark this URL for the worker's returnShell, or take the mark back.
+async function tellWorker(url: string, returnExpected: boolean) {
+  try {
+    const marks = await caches.open("return");
+    await (returnExpected
+      ? marks.put(url, new Response(""))
+      : marks.delete(url));
+  } catch {
+    // No worker or no storage: the next load comes from the network.
   }
-  void caches
-    .open("return")
-    .then((cache) =>
-      returnExpected
-        ? cache.put(window.location.href, new Response(""))
-        : cache.delete(window.location.href)
-    )
-    .catch(() => {});
-};
+}
 
-export function saveReturn(state: PageState) {
+function saveReturn(state: PageState) {
   // Gone again before the app took over: the same picture still holds.
   let saved = returning();
   if (!saved) {
@@ -206,6 +146,7 @@ export function saveReturn(state: PageState) {
       y: window.scrollY,
       row: row.dataset.place!,
       top: row.getBoundingClientRect().top,
+      uses: 0,
     };
   }
   try {
@@ -220,16 +161,26 @@ export function saveReturn(state: PageState) {
 // Save on every way out of the app. The first touch after that means the
 // reader is back on a live page, so the picture is out of date.
 export function keepPlace(state: () => PageState) {
-  const leave = () => {
+  let forget = () => {};
+  const expectReturn = () => {
     left = true;
+    const url = window.location.href;
+    void tellWorker(url, true);
+    forget = () => {
+      sessionStorage.removeItem(KEY);
+      void tellWorker(url, false);
+      forget = () => {};
+    };
+    onNextInput(() => forget());
+  };
+  const leave = () => {
     if (saveReturn(state())) {
-      tellWorker(true);
-      onNextInput(() => {
-        sessionStorage.removeItem(KEY);
-        tellWorker(false);
-      });
+      expectReturn();
     }
   };
+  if (returning()) {
+    expectReturn();
+  }
   // The Safari view may open over the app without hiding it, so save on the
   // tap itself.
   const onClick = (e: MouseEvent) => {
@@ -243,9 +194,18 @@ export function keepPlace(state: () => PageState) {
       leave();
     }
   };
+  // The reader reloads the page on purpose, and wants what is new. A page
+  // that iOS drops gets no event.
+  const onUnload = () => {
+    if (document.visibilityState === "visible") {
+      forget();
+    }
+  };
+  window.addEventListener("pagehide", onUnload);
   document.addEventListener("click", onClick, true);
   document.addEventListener("visibilitychange", onHide);
   return () => {
+    window.removeEventListener("pagehide", onUnload);
     document.removeEventListener("click", onClick, true);
     document.removeEventListener("visibilitychange", onHide);
   };

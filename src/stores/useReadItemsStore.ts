@@ -13,13 +13,14 @@ export function createReadItemsStore(
   addMessage: AddMessage,
   localForage: Accessor<LocalForage | undefined>
 ) {
-  const [readSettings, setReadSettings, settingsHydrated] = createPersistedStore(
-    "READ_SETTINGS",
-    {
-      shouldHideReadItems: false,
-    },
-    localForage
-  );
+  const [readSettings, setReadSettings, settingsHydrated] =
+    createPersistedStore(
+      "READ_SETTINGS",
+      {
+        shouldHideReadItems: false,
+      },
+      localForage
+    );
 
   const [readItems, setReadItems, readItemsHydrated] = createPersistedStore(
     "READ_ITEMS",

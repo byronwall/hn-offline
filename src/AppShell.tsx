@@ -1,4 +1,5 @@
 import { Meta, Title } from "@solidjs/meta";
+import { A } from "@solidjs/router";
 import { onCleanup, onMount, type ParentProps, Show } from "solid-js";
 
 import GlobalErrorOverlay from "./components/GlobalErrorOverlay";
@@ -31,7 +32,8 @@ export function AppShell(props: ParentProps) {
         class="w-full border-x border-slate-200 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] text-center text-[11px] text-slate-500 tabular-nums"
         title={__RELEASE_VERSION__}
       >
-        {__RELEASE_DATE__}
+        {/* The way in to the load record; nothing else links to it. */}
+        <A href="/loads">{__RELEASE_DATE__}</A>
       </footer>
       <Show when={import.meta.env.DEV}>
         <GlobalErrorOverlay />

@@ -3,7 +3,7 @@ import { mount, StartClient } from "@solidjs/start/client";
 import { render } from "solid-js/web";
 
 import { recordLoads } from "./lib/loadLog";
-import { returning } from "./lib/returnPage";
+import { returning, showApp } from "./lib/returnPage";
 
 recordLoads();
 
@@ -14,6 +14,8 @@ if (returning()) {
   // hydrating: the HTML here can be the offline shell or a newer list.
   app.textContent = "";
   render(() => <StartClient />, app);
+  // If saved data never loads, a live page beats a perfect picture.
+  setTimeout(showApp, 5000);
 } else {
   mount(() => <StartClient />, app);
 }

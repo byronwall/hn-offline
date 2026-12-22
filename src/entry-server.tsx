@@ -2,7 +2,7 @@
 import { createHandler, StartServer } from "@solidjs/start/server";
 import { Show } from "solid-js";
 
-import { paintReturn } from "./lib/returnPage";
+import { paintReturn } from "./lib/paintReturn";
 
 // GA4 Measurement ID for the hn.byroni.us property.
 const GA_ID = "G-78J7910760";
@@ -26,8 +26,16 @@ export default createHandler(() => (
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="color-scheme" content="light dark" />
-          <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f4" />
-          <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0e11" />
+          <meta
+            name="theme-color"
+            media="(prefers-color-scheme: light)"
+            content="#f5f5f4"
+          />
+          <meta
+            name="theme-color"
+            media="(prefers-color-scheme: dark)"
+            content="#0c0e11"
+          />
           <link rel="icon" href="/favicon.ico" />
           <link rel="manifest" href="/manifest.webmanifest" />
           <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -36,7 +44,10 @@ export default createHandler(() => (
           <meta name="apple-mobile-web-app-title" content="HN Offline" />
           {assets}
           <Show when={import.meta.env.PROD}>
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} />
+            <script
+              async
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+            />
             {/* A constant from this file, no user input. */}
             {/* eslint-disable-next-line solid/no-innerhtml */}
             <script innerHTML={gtagInit} />

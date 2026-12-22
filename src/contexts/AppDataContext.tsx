@@ -56,7 +56,10 @@ export function AppDataProvider(props: ParentProps) {
   // A return renders from saved data, with no server HTML to match.
   const resumed = returning();
   const [isClientMounted, setIsClientMounted] = createSignal(!!resumed);
-  const [now, setNow] = createSignal(resumed?.now ?? Date.now());
+  const [now, setNow] = createSignal(resumed?.now ?? Date.now(), {
+    // Always re-render once on mount: hydration keeps the server's text.
+    equals: false,
+  });
   const updateNow = () => setNow(Date.now());
   onMount(() => {
     setIsClientMounted(true);
@@ -85,8 +88,7 @@ export function AppDataProvider(props: ParentProps) {
     const cleanupServiceWorker = serviceWorker.initializeServiceWorker();
     // The page must look untouched when the reader comes back, so the times
     // on it wait for the first touch.
-    const updateNowOnInput = () =>
-      onNextInput(() => holdPlace(updateNow));
+    const updateNowOnInput = () => onNextInput(() => holdPlace(updateNow));
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         updateNowOnInput();

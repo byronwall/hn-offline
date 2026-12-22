@@ -10,11 +10,12 @@ export function createRefreshStore(
   addMessage: AddMessage,
   localForage: Accessor<LocalForage | undefined>
 ) {
-  const [refreshTimestamps, setRefreshTimestamps, loaded] = createPersistedStore(
-    "REFRESH_TIMESTAMPS",
-    {} as RefreshTimestampStore,
-    localForage
-  );
+  const [refreshTimestamps, setRefreshTimestamps, loaded] =
+    createPersistedStore(
+      "REFRESH_TIMESTAMPS",
+      {} as RefreshTimestampStore,
+      localForage
+    );
 
   const setRefreshTimestamp = (page: StoryPage, ts?: number) => {
     const now = ts ?? Math.floor(Date.now() / 1000);
